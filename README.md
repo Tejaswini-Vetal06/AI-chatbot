@@ -59,7 +59,7 @@ run.bat
 python -m streamlit run app.py
 ```
 
-The app will open automatically in your browser at `http://localhost:8501`.
+The app will open automatically in your browser at `http://localhost:8510`.
 
 ---
 
