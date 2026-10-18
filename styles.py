@@ -4,18 +4,26 @@ CHATGPT_CUSTOM_CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 html, body, [class*="css"] {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
 }
 
-/* App Background */
-.stApp {
-    background-color: #212121;
-    color: #ececec;
+/* App Background & Typography */
+.stApp, .stAppViewContainer, .stMain {
+    background-color: #212121 !important;
+    color: #ececec !important;
 }
 
-/* Top Header Bar */
+/* Centered Reading Width for ChatGPT Layout */
+.main .block-container {
+    max-width: 820px !important;
+    padding-top: 1.5rem !important;
+    padding-bottom: 7rem !important;
+    margin: 0 auto !important;
+}
+
+/* Header Bar */
 header[data-testid="stHeader"] {
-    background: transparent;
+    background: transparent !important;
 }
 
 /* Sidebar Styling */
@@ -24,95 +32,108 @@ section[data-testid="stSidebar"] {
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-section[data-testid="stSidebar"] .stButton button {
-    border-radius: 8px;
-    font-weight: 500;
-    transition: all 0.2s ease;
+section[data-testid="stSidebar"] .block-container {
+    padding-top: 1.5rem !important;
 }
 
-/* Primary "+ New Chat" Button */
-div[data-testid="stSidebar"] div.row-widget.stButton:first-child button {
+/* General Button Styling */
+button {
+    border-radius: 8px !important;
+    transition: all 0.2s ease !important;
+}
+
+/* Sidebar New Chat Button */
+.new-chat-btn button {
     background-color: #2f2f2f !important;
     color: #ececec !important;
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    padding: 0.6rem 1rem !important;
     font-weight: 600 !important;
-    width: 100% !important;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
+    border-radius: 8px !important;
+    padding: 0.55rem 1rem !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
 }
-div[data-testid="stSidebar"] div.row-widget.stButton:first-child button:hover {
-    background-color: #3b3b3b !important;
+.new-chat-btn button:hover {
+    background-color: #383838 !important;
     border-color: rgba(255, 255, 255, 0.3) !important;
-    transform: translateY(-1px);
-}
-
-/* History session list buttons */
-.session-active button {
-    background-color: #212121 !important;
     color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
 }
 
-.session-inactive button {
+/* Chat History Session Buttons */
+div[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] button[kind="secondary"] {
     background-color: transparent !important;
     color: #b4b4b4 !important;
     border: none !important;
     text-align: left !important;
+    font-size: 0.88rem !important;
+    padding: 0.4rem 0.6rem !important;
 }
-.session-inactive button:hover {
+div[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] button[kind="secondary"]:hover {
     background-color: #212121 !important;
     color: #ffffff !important;
 }
 
-/* Chat Message Containers */
+div[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] button[kind="primary"] {
+    background-color: #212121 !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    font-weight: 600 !important;
+    font-size: 0.88rem !important;
+    padding: 0.4rem 0.6rem !important;
+}
+
+/* Chat Message Styling */
 div[data-testid="stChatMessage"] {
-    padding: 1.25rem 1.5rem !important;
-    border-radius: 14px !important;
-    margin-bottom: 0.75rem !important;
-    transition: background 0.15s ease;
+    padding: 1.1rem 1.4rem !important;
+    border-radius: 12px !important;
+    margin-bottom: 0.85rem !important;
+    line-height: 1.6 !important;
+    font-size: 0.98rem !important;
+    background-color: transparent !important;
 }
 
-/* User Message: Sleek pill bubble */
-div[data-testid="stChatMessage"]:has(div[data-testid="chatAvatarIcon-user"]) {
+/* User Message: Rounded dark bubble aligned right */
+div[data-testid="stChatMessage"]:nth-child(even) {
     background-color: #2f2f2f !important;
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
     border-radius: 18px 18px 4px 18px !important;
-    max-width: 85%;
-    margin-left: auto !important;
 }
 
-/* Assistant Message: Clean background with left accent */
-div[data-testid="stChatMessage"]:has(div[data-testid="chatAvatarIcon-assistant"]) {
+/* Assistant Message: Clean background with subtle left border */
+div[data-testid="stChatMessage"]:nth-child(odd) {
     background-color: transparent !important;
     border-left: 2px solid #10a37f !important;
     border-radius: 4px 18px 18px 18px !important;
 }
 
-/* Chat Input Bar */
+/* Sticky Centered Chat Input */
 div[data-testid="stChatInput"] {
-    background-color: transparent !important;
-    padding-bottom: 1.5rem !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin: 0 auto !important;
+    max-width: 820px !important;
+    padding: 1rem 1rem 1.5rem 1rem !important;
+    background: linear-gradient(180deg, rgba(33,33,33,0) 0%, #212121 35%) !important;
+    z-index: 99 !important;
 }
 
 div[data-testid="stChatInput"] > div {
     background-color: #2f2f2f !important;
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    border-radius: 24px !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important;
-    transition: border 0.2s ease, box-shadow 0.2s ease;
+    border-radius: 26px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35) !important;
+    transition: all 0.2s ease !important;
 }
 
 div[data-testid="stChatInput"] > div:focus-within {
     border-color: #10a37f !important;
-    box-shadow: 0 0 0 2px rgba(16, 163, 127, 0.3) !important;
+    box-shadow: 0 0 0 2px rgba(16, 163, 127, 0.25), 0 4px 24px rgba(0, 0, 0, 0.45) !important;
 }
 
 div[data-testid="stChatInput"] textarea {
     color: #ececec !important;
-    font-size: 1rem !important;
+    font-size: 0.98rem !important;
 }
 
 /* Code block enhancements */
@@ -124,76 +145,65 @@ pre {
 }
 
 code {
-    color: #58a6ff !important;
+    color: #61afef !important;
     font-family: 'Consolas', 'Fira Code', monospace !important;
 }
 
 /* ChatGPT Welcome Hero */
 .chatgpt-hero {
     text-align: center;
-    padding: 3rem 1rem 2rem 1rem;
-    animation: fadeIn 0.4s ease-in-out;
+    padding: 3rem 1rem 1.5rem 1rem;
+    animation: fadeIn 0.3s ease-in-out;
 }
 
 .chatgpt-logo-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 64px;
-    height: 64px;
+    width: 60px;
+    height: 60px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #10a37f 0%, #1a7f64 100%);
-    box-shadow: 0 8px 24px rgba(16, 163, 127, 0.35);
-    margin-bottom: 1rem;
+    background: linear-gradient(135deg, #10a37f 0%, #177359 100%);
+    box-shadow: 0 6px 20px rgba(16, 163, 127, 0.35);
+    margin-bottom: 1.25rem;
 }
 
 .chatgpt-hero h1 {
     font-size: 2rem;
     font-weight: 700;
     color: #ffffff;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.4rem;
 }
 
 .chatgpt-hero p {
-    color: #9e9e9e;
-    font-size: 1rem;
+    color: #a0a0a0;
+    font-size: 0.98rem;
     max-width: 520px;
     margin: 0 auto;
 }
 
-/* Suggestion Cards Grid */
-.suggestion-card {
-    background-color: #2f2f2f;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    padding: 1rem 1.2rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-align: left;
-    height: 100%;
+/* Starter Prompt Card Buttons */
+.prompt-card button {
+    background-color: #2a2a2a !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    padding: 0.85rem 1rem !important;
+    text-align: left !important;
+    color: #d1d5db !important;
+    font-size: 0.88rem !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+    height: 100% !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15) !important;
+    transition: all 0.2s ease !important;
 }
 
-.suggestion-card:hover {
-    background-color: #383838;
-    border-color: rgba(255, 255, 255, 0.2);
+.prompt-card button:hover {
+    background-color: #333333 !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.suggestion-title {
-    font-weight: 600;
-    color: #ececec;
-    font-size: 0.95rem;
-    margin-bottom: 0.25rem;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.suggestion-desc {
-    color: #9e9e9e;
-    font-size: 0.82rem;
-    line-height: 1.35;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
 }
 
 /* Status Badges */
@@ -240,7 +250,7 @@ code {
 }
 
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
 }
 </style>

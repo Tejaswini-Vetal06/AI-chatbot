@@ -67,6 +67,31 @@ class OllamaClient:
                 "message": f"Connection check failed: {str(e)}"
             }
 
+    def pull_model(self, model_name: str) -> Generator[Dict[str, Any], None, None]:
+        """Pulls a model from Ollama and streams progress updates."""
+        try:
+            with requests.post(
+                f"{self.host}/api/pull",
+                json={"name": model_name.strip(), "stream": True},
+                stream=True,
+                timeout=600
+            ) as resp:
+                if resp.status_code != 200:
+                    yield {"status": f"Error (HTTP {resp.status_code}): {resp.text}", "done": True}
+                    return
+                for line in resp.iter_lines(decode_unicode=True):
+                    if not line:
+                        continue
+                    try:
+                        data = json.loads(line)
+                        yield data
+                        if data.get("status") == "success":
+                            break
+                    except json.JSONDecodeError:
+                        continue
+        except Exception as e:
+            yield {"status": f"Download failed: {str(e)}", "done": True}
+
     def stream_chat(
         self,
         messages: List[Dict[str, str]],

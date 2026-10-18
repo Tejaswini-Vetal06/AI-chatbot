@@ -4,3 +4,4 @@ Write-Host "===================================================" -ForegroundColo
 Write-Host ""
 Write-Host "Starting Streamlit ChatGPT Application..." -ForegroundColor Yellow
 python -m streamlit run app.py
+

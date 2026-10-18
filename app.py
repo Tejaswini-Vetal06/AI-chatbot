@@ -38,11 +38,12 @@ if "ollama_host" not in st.session_state:
 if "ollama_client" not in st.session_state:
     st.session_state.ollama_client = OllamaClient(host=st.session_state.ollama_host)
 
-if "connection_info" not in st.session_state:
-    st.session_state.connection_info = st.session_state.ollama_client.check_connection()
-
 if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
+
+# Dynamically check connection to reflect installed models immediately
+conn_info = st.session_state.ollama_client.check_connection()
+st.session_state.connection_info = conn_info
 
 # ==========================================
 # SIDEBAR: CHATGPT-STYLE SESSIONS & SETTINGS
@@ -51,7 +52,7 @@ with st.sidebar:
     # App Title & Branding
     st.markdown(
         """
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:18px;">
             <div style="width:34px; height:34px; border-radius:50%; background:#10a37f; display:flex; align-items:center; justify-content:center; color:white; font-size:18px; font-weight:bold;">
                 ⚡
             </div>
@@ -65,13 +66,15 @@ with st.sidebar:
     )
 
     # "+ New Chat" Button
+    st.markdown('<div class="new-chat-btn">', unsafe_allow_html=True)
     if st.button("➕  New chat", use_container_width=True, key="btn_new_chat"):
         new_sid = cm.create_session("New Chat")
         st.session_state.current_session_id = new_sid
         st.session_state.pending_prompt = None
         st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
     st.markdown("<p style='font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; color:#8e8e8e; font-weight:600; margin-bottom:6px;'>Recent Chats</p>", unsafe_allow_html=True)
 
     # Sessions List
@@ -82,7 +85,7 @@ with st.sidebar:
         col_title, col_del = st.columns([0.82, 0.18])
         is_active = (s["id"] == current_sid)
         title_prefix = "● " if is_active else "  "
-        title_display = title_prefix + (s["title"][:24] + ".." if len(s["title"]) > 24 else s["title"])
+        title_display = title_prefix + (s["title"][:22] + ".." if len(s["title"]) > 22 else s["title"])
 
         with col_title:
             if st.button(
@@ -108,17 +111,20 @@ with st.sidebar:
     st.divider()
 
     # Model & Connection Configuration
-    conn = st.session_state.connection_info
-    if conn.get("online"):
-        st.markdown(
-            f'<div class="badge-online">🟢 Ollama Online ({len(conn.get("models", []))} models)</div>',
-            unsafe_allow_html=True
-        )
-        available_models = conn.get("models", [])
-        if not available_models:
-            available_models = ["🎭 Demo / Simulator Mode (No models downloaded)"]
+    if conn_info.get("online"):
+        models_found = conn_info.get("models", [])
+        if models_found:
+            st.markdown(
+                f'<div class="badge-online">🟢 Ollama Online ({len(models_found)} model{"s" if len(models_found) > 1 else ""})</div>',
+                unsafe_allow_html=True
+            )
+            available_models = models_found + ["🎭 Demo / Simulator Mode"]
         else:
-            available_models = available_models + ["🎭 Demo / Simulator Mode"]
+            st.markdown(
+                '<div class="badge-online">🟢 Ollama Online (0 models downloaded)</div>',
+                unsafe_allow_html=True
+            )
+            available_models = ["🎭 Demo / Simulator Mode (No models downloaded)", "llama3.2:latest"]
     else:
         st.markdown(
             '<div class="badge-demo">🟠 Demo Simulator Mode (Ollama Offline)</div>',
@@ -129,14 +135,18 @@ with st.sidebar:
             "llama3.2:latest",
             "llama3:latest",
             "mistral:latest",
-            "deepseek-r1:latest",
-            "phi3:latest"
+            "deepseek-r1:latest"
         ]
+
+    # Pre-select previous selection if valid, else default to first installed model
+    default_idx = 0
+    if "selected_model" in st.session_state and st.session_state.selected_model in available_models:
+        default_idx = available_models.index(st.session_state.selected_model)
 
     selected_model = st.selectbox(
         "AI Model",
         options=available_models,
-        index=0,
+        index=default_idx,
         help="Select local model from Ollama, or use Demo Simulator Mode."
     )
     st.session_state.selected_model = selected_model
@@ -153,10 +163,25 @@ with st.sidebar:
         system_prompt = st.text_area(
             "Custom Instructions",
             value="You are a helpful AI assistant.",
-            height=100
+            height=90
         )
     else:
         system_prompt = PERSONA_PRESETS[persona_choice]
+
+    # Model Downloader / Manager Expander
+    with st.expander("📥 Download / Pull Models"):
+        st.markdown("<p style='font-size:0.82rem; color:#a0a0a0;'>Pull new models directly into Ollama:</p>", unsafe_allow_html=True)
+        model_to_pull = st.text_input("Model Name", value="deepseek-r1:1.5b", help="e.g. llama3.2, mistral, deepseek-r1:1.5b, phi3")
+        if st.button("🚀 Pull Model into Ollama", use_container_width=True):
+            if model_to_pull.strip():
+                progress_placeholder = st.empty()
+                progress_placeholder.info(f"Downloading `{model_to_pull}`... Please wait.")
+                for update in st.session_state.ollama_client.pull_model(model_to_pull.strip()):
+                    status_text = update.get("status", "")
+                    progress_placeholder.text(f"Status: {status_text}")
+                progress_placeholder.success(f"Model `{model_to_pull}` ready!")
+                st.session_state.selected_model = model_to_pull.strip()
+                st.rerun()
 
     # Advanced Settings Expander
     with st.expander("⚙️ Advanced Parameters"):
@@ -167,22 +192,7 @@ with st.sidebar:
         if st.button("🔄 Refresh / Test Ollama", use_container_width=True):
             st.session_state.ollama_host = host_input
             st.session_state.ollama_client = OllamaClient(host=host_input)
-            st.session_state.connection_info = st.session_state.ollama_client.check_connection()
             st.rerun()
-
-    # Quick Setup / Ollama Guide
-    with st.expander("📖 Ollama Setup Guide"):
-        st.markdown(
-            """
-            **How to run offline models:**
-            1. Download & install from [ollama.com](https://ollama.com) (or `winget install Ollama.Ollama`).
-            2. Open terminal and run:
-               ```bash
-               ollama run llama3.2
-               ```
-            3. Click **Refresh / Test Ollama** above!
-            """
-        )
 
     # Session Actions
     current_session = cm.get_session(current_sid)
@@ -208,14 +218,14 @@ if not current_session:
 messages = current_session.get("messages", [])
 
 # Top Bar Header
-col_h1, col_h2 = st.columns([0.7, 0.3])
+col_h1, col_h2 = st.columns([0.72, 0.28])
 with col_h1:
     model_name = st.session_state.get("selected_model", "Default")
     st.markdown(
         f"""
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
             <span style="font-size:1.15rem; font-weight:600; color:#ffffff;">{current_session.get('title', 'New Chat')}</span>
-            <span style="font-size:0.75rem; background:#2f2f2f; color:#a0a0a0; padding:2px 8px; border-radius:10px; border:1px solid rgba(255,255,255,0.08);">{model_name}</span>
+            <span style="font-size:0.75rem; background:#2a2a2a; color:#10a37f; padding:2px 8px; border-radius:10px; border:1px solid rgba(16,163,127,0.3); font-weight:500;">{model_name}</span>
         </div>
         """,
         unsafe_allow_html=True
@@ -252,7 +262,7 @@ if not messages:
         """
         <div class="chatgpt-hero">
             <div class="chatgpt-logo-badge">
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 2a10 10 0 0 0-10 10c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"></path>
                 </svg>
             </div>
@@ -273,9 +283,11 @@ if not messages:
 
     for title, prompt_text, col, key in card_prompts:
         with col:
-            if st.button(f"{title}\n\n_{prompt_text}_", key=key, use_container_width=True):
+            st.markdown('<div class="prompt-card">', unsafe_allow_html=True)
+            if st.button(f"{title}\n\n{prompt_text}", key=key, use_container_width=True):
                 st.session_state.pending_prompt = prompt_text
                 st.rerun()
+            st.markdown('</div>', unsafe_allow_html=True)
 
 # ------------------------------------------
 # RENDER CHAT HISTORY
@@ -283,8 +295,7 @@ if not messages:
 for msg in messages:
     role = msg.get("role", "user")
     content = msg.get("content", "")
-    avatar = "👤" if role == "user" else "⚡"
-    with st.chat_message(role, avatar=avatar):
+    with st.chat_message(role):
         st.markdown(content)
 
 # ------------------------------------------
@@ -298,11 +309,11 @@ if st.session_state.pending_prompt:
 if user_input:
     # 1. Store and display user message
     cm.add_message(current_sid, "user", user_input)
-    with st.chat_message("user", avatar="👤"):
+    with st.chat_message("user"):
         st.markdown(user_input)
 
     # 2. Stream assistant response
-    with st.chat_message("assistant", avatar="⚡"):
+    with st.chat_message("assistant"):
         model_to_use = st.session_state.get("selected_model", "")
         stream_generator = st.session_state.ollama_client.stream_chat(
             messages=cm.get_messages(current_sid),

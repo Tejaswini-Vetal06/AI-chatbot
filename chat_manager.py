@@ -133,3 +133,4 @@ class ChatManager:
             lines.append("---")
             lines.append("")
         return "\n".join(lines)
+
