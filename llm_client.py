@@ -1,36 +1,95 @@
+import os
 import json
 import time
 import requests
 from typing import Generator, List, Dict, Any, Optional
 
-DEFAULT_OLLAMA_HOST = "http://localhost:11434"
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config", "prompts.json")
 
-PERSONA_PRESETS = {
-    "🤖 Helpful Assistant (Default ChatGPT)": (
-        "You are ChatGPT, a large language model trained by OpenAI. "
-        "Carefully follow the user's instructions. Respond using clear, well-formatted Markdown. "
-        "Be friendly, concise, intelligent, and helpful."
-    ),
-    "💻 Senior Software Engineer": (
-        "You are an expert Senior Staff Software Engineer and architect. "
-        "Provide production-ready, clean, well-commented code with robust error handling, "
-        "clean architecture, and explain trade-offs clearly. Always use proper markdown syntax highlighting."
-    ),
-    "🧠 Science & Tech Explainer (ELI5)": (
-        "You are an exceptional science communicator like Richard Feynman or Carl Sagan. "
-        "Explain complex technical, mathematical, or scientific concepts using intuitive analogies, "
-        "clear real-world examples, and step-by-step clarity without overwhelming jargon."
-    ),
-    "✍️ Creative Writer & Copywriter": (
-        "You are an award-winning creative writer, copywriter, and editor. "
-        "Write engaging, punchy, vivid, and memorable copy, stories, and prose with exceptional rhythm and style."
-    ),
-    "⚡ Concise & Direct": (
-        "You are a hyper-concise AI assistant. Provide direct, actionable answers with zero fluff, "
-        "no unnecessary filler or conversational preamble. Get straight to the point."
-    ),
-    "🛠️ Custom System Prompt": ""
+# Fallback defaults in case JSON is missing
+DEFAULT_CONFIG: Dict[str, Any] = {
+    "settings": {
+        "default_host": "http://localhost:11434",
+        "default_model": "llama3.2:latest",
+        "default_temperature": 0.7,
+        "default_top_p": 0.9,
+        "request_timeout_seconds": 120
+    },
+    "personas": [
+        {
+            "id": "helpful_assistant",
+            "name": "Helpful Assistant",
+            "icon": "🤖",
+            "description": "General helper with clean formatting",
+            "system_prompt": "You are a helpful, accurate AI assistant. Answer clearly and format responses with clean Markdown."
+        },
+        {
+            "id": "software_engineer",
+            "name": "Senior Software Engineer",
+            "icon": "💻",
+            "description": "Production code with error handling and syntax highlighting",
+            "system_prompt": "You are an expert software engineer. Provide production-ready, well-commented code with error handling and markdown syntax highlighting."
+        },
+        {
+            "id": "science_explainer",
+            "name": "Science Explainer (ELI5)",
+            "icon": "🧠",
+            "description": "Simple analogies and step-by-step explanations without jargon",
+            "system_prompt": "Explain complex technical and scientific concepts simply using intuitive analogies, real-world examples, and step-by-step explanations without jargon."
+        },
+        {
+            "id": "creative_writer",
+            "name": "Creative Writer",
+            "icon": "✍️",
+            "description": "Engaging stories, copy, and prose",
+            "system_prompt": "You are a creative writer. Craft engaging, vivid, and well-structured stories, copy, and prose."
+        },
+        {
+            "id": "concise_direct",
+            "name": "Concise & Direct",
+            "icon": "⚡",
+            "description": "Direct, factual answers without conversational filler",
+            "system_prompt": "Provide direct, factual answers without conversational filler or pleasantries. Get straight to the point."
+        }
+    ],
+    "starter_cards": [
+        {"title": "💡 Explain quantum computing", "prompt": "Explain qubits and superposition in simple terms for a beginner"},
+        {"title": "🐍 Python Web Scraper", "prompt": "Write a clean Python script using requests and BeautifulSoup to scrape news headlines"},
+        {"title": "🚀 Optimize a SQL Query", "prompt": "How do I optimize slow SQL queries with indexes and execution plans?"},
+        {"title": "📝 Professional Email", "prompt": "Draft a polite, professional follow-up email to a client after a proposal"}
+    ]
 }
+
+
+def load_config() -> Dict[str, Any]:
+    """Loads configuration and prompts from JSON, falling back to defaults on error."""
+    if os.path.exists(CONFIG_PATH):
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict) and "personas" in data:
+                    return data
+        except Exception:
+            pass
+    return DEFAULT_CONFIG
+
+
+# Cached configuration
+_config = load_config()
+DEFAULT_OLLAMA_HOST = _config.get("settings", {}).get("default_host", "http://localhost:11434")
+
+# Backward-compatible dictionary for existing UI and tests
+def build_persona_presets() -> Dict[str, str]:
+    cfg = load_config()
+    presets: Dict[str, str] = {}
+    for p in cfg.get("personas", []):
+        display_label = f"{p.get('icon', '')} {p.get('name', '')}".strip()
+        presets[display_label] = p.get("system_prompt", "")
+    presets["🛠️ Custom System Prompt"] = ""
+    return presets
+
+
+PERSONA_PRESETS = build_persona_presets()
 
 
 class OllamaClient:
@@ -42,13 +101,20 @@ class OllamaClient:
         try:
             resp = requests.get(f"{self.host}/api/tags", timeout=2.0)
             if resp.status_code == 200:
-                data = resp.json()
-                models = [m.get("name") for m in data.get("models", []) if m.get("name")]
-                return {
-                    "online": True,
-                    "models": models,
-                    "message": f"Connected to Ollama ({len(models)} model(s) found)"
-                }
+                try:
+                    data = resp.json()
+                    models = [m.get("name") for m in data.get("models", []) if m.get("name")]
+                    return {
+                        "online": True,
+                        "models": models,
+                        "message": f"Connected to Ollama ({len(models)} model(s) found)"
+                    }
+                except json.JSONDecodeError:
+                    return {
+                        "online": False,
+                        "models": [],
+                        "message": "Ollama responded with invalid JSON format."
+                    }
             return {
                 "online": False,
                 "models": [],
@@ -77,20 +143,26 @@ class OllamaClient:
                 timeout=600
             ) as resp:
                 if resp.status_code != 200:
-                    yield {"status": f"Error (HTTP {resp.status_code}): {resp.text}", "done": True}
+                    yield {"status": f"Error (HTTP {resp.status_code}): {resp.text}", "error": True, "done": True}
                     return
                 for line in resp.iter_lines(decode_unicode=True):
                     if not line:
                         continue
                     try:
                         data = json.loads(line)
+                        if "error" in data:
+                            yield {"status": f"Error: {data['error']}", "error": True, "done": True}
+                            return
                         yield data
                         if data.get("status") == "success":
+                            yield {"status": "success", "error": False, "done": True}
                             break
                     except json.JSONDecodeError:
                         continue
+        except requests.exceptions.Timeout:
+            yield {"status": "Download timed out. Try again or pull smaller model.", "error": True, "done": True}
         except Exception as e:
-            yield {"status": f"Download failed: {str(e)}", "done": True}
+            yield {"status": f"Download failed: {str(e)}", "error": True, "done": True}
 
     def stream_chat(
         self,
@@ -174,19 +246,19 @@ class OllamaClient:
         # Generate contextual sample responses
         if any(w in query for w in ["hi", "hello", "hey", "who are you", "what are you"]):
             response_text = (
-                "Hello! I am your **ChatGPT clone** running locally on your machine.\n\n"
+                "Hello! I am your **local AI chatbot** running on your computer.\n\n"
                 "Here are some things I can help you with:\n"
-                "- 💻 **Writing & Debugging Code** in Python, JavaScript, C++, Rust, etc.\n"
-                "- 🧠 **Explaining Concepts** from machine learning to quantum physics\n"
+                "- 💻 **Writing & Debugging Code** in Python, JavaScript, SQL, C++, etc.\n"
+                "- 🧠 **Explaining Concepts** with simple analogies\n"
                 "- ✍️ **Drafting Articles, Emails, and Creative Writing**\n"
-                "- 📊 **Data Analysis & Architecture Design**\n\n"
+                "- 📊 **Data Analysis & Architecture Review**\n\n"
                 "> 💡 **Local Offline LLMs:** You are currently in **Demo Simulator Mode**. "
                 "To connect a real local AI model (like Llama 3.2, DeepSeek-R1, or Mistral), simply run "
-                "`ollama run llama3.2` and hit **Refresh Models** in the sidebar!"
+                "`ollama run llama3.2` and select it from the sidebar!"
             )
         elif any(w in query for w in ["code", "python", "script", "function", "program", "sql", "bug", "javascript"]):
             response_text = (
-                "Here is a clean, production-ready Python example demonstrating clean architecture and error handling:\n\n"
+                "Here is a clean Python example demonstrating clean architecture and error handling:\n\n"
                 "```python\n"
                 "import time\n"
                 "from typing import List, Dict, Any\n\n"
@@ -199,7 +271,6 @@ class OllamaClient:
                 "        results = []\n"
                 "        for i in range(0, len(items), self.batch_size):\n"
                 "            chunk = items[i:i + self.batch_size]\n"
-                "            # Simulate work\n"
                 "            for item in chunk:\n"
                 "                results.append({\n"
                 "                    \"id\": item.get(\"id\"),\n"
@@ -236,16 +307,13 @@ class OllamaClient:
         else:
             response_text = (
                 f"You asked: *\"{last_user_msg}\"*\n\n"
-                "Here is an in-depth response:\n\n"
-                "1. **Analysis & Core Principles:** When addressing this request, we consider both practical application "
-                "and foundational theory.\n"
+                "Here is a direct response:\n\n"
+                "1. **Analysis & Core Principles:** Identify the objective, constraints, and edge cases.\n"
                 "2. **Step-by-step Execution:**\n"
-                "   - Identify constraints and desired outcome.\n"
-                "   - Optimize for simplicity, efficiency, and clarity.\n"
-                "   - Validate against test cases or edge scenarios.\n\n"
-                "3. **Recommendation:** You can tailor this further by selecting a specific persona from the sidebar "
-                "(e.g., *Senior Software Engineer* or *Concise & Direct*).\n\n"
-                "> 💡 *Tip: Once you start Ollama locally (`ollama run llama3.2`), you get full unlimited offline neural network reasoning right here!*"
+                "   - Optimize for clarity and simplicity.\n"
+                "   - Keep implementations modular and easy to test.\n"
+                "   - Verify with sample inputs.\n\n"
+                "> 💡 *Tip: Connect Ollama locally (`ollama run llama3.2`) for full unlimited offline neural network reasoning!*"
             )
 
         # Stream words with natural typing cadence

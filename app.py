@@ -3,12 +3,16 @@ import streamlit as st
 from datetime import datetime
 
 from chat_manager import ChatManager
-from llm_client import OllamaClient, PERSONA_PRESETS, DEFAULT_OLLAMA_HOST
+from llm_client import OllamaClient, PERSONA_PRESETS, DEFAULT_OLLAMA_HOST, load_config
 from styles import CHATGPT_CUSTOM_CSS
+
+# Load centralized JSON configuration
+config_data = load_config()
+settings = config_data.get("settings", {})
 
 # Page configuration
 st.set_page_config(
-    page_title="ChatGPT",
+    page_title="ChatGPT - Local AI",
     page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -33,13 +37,19 @@ elif "current_session_id" not in st.session_state or not cm.get_session(st.sessi
     st.session_state.current_session_id = sessions[0]["id"]
 
 if "ollama_host" not in st.session_state:
-    st.session_state.ollama_host = DEFAULT_OLLAMA_HOST
+    st.session_state.ollama_host = settings.get("default_host", DEFAULT_OLLAMA_HOST)
 
 if "ollama_client" not in st.session_state:
     st.session_state.ollama_client = OllamaClient(host=st.session_state.ollama_host)
 
 if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
+
+if "temperature" not in st.session_state:
+    st.session_state.temperature = float(settings.get("default_temperature", 0.7))
+
+if "top_p" not in st.session_state:
+    st.session_state.top_p = float(settings.get("default_top_p", 0.9))
 
 # Dynamically check connection to reflect installed models immediately
 conn_info = st.session_state.ollama_client.check_connection()
@@ -152,9 +162,10 @@ with st.sidebar:
     st.session_state.selected_model = selected_model
 
     # Persona / System Prompt Selector
+    persona_options = list(PERSONA_PRESETS.keys())
     persona_choice = st.selectbox(
         "Persona & Style",
-        options=list(PERSONA_PRESETS.keys()),
+        options=persona_options,
         index=0
     )
     st.session_state.selected_persona = persona_choice
@@ -176,17 +187,26 @@ with st.sidebar:
             if model_to_pull.strip():
                 progress_placeholder = st.empty()
                 progress_placeholder.info(f"Downloading `{model_to_pull}`... Please wait.")
+                has_error = False
+                last_status = ""
                 for update in st.session_state.ollama_client.pull_model(model_to_pull.strip()):
-                    status_text = update.get("status", "")
-                    progress_placeholder.text(f"Status: {status_text}")
-                progress_placeholder.success(f"Model `{model_to_pull}` ready!")
-                st.session_state.selected_model = model_to_pull.strip()
-                st.rerun()
+                    last_status = update.get("status", "")
+                    if update.get("error"):
+                        has_error = True
+                        progress_placeholder.error(f"❌ {last_status}")
+                        break
+                    progress_placeholder.text(f"Status: {last_status}")
+                if not has_error:
+                    progress_placeholder.success(f"Model `{model_to_pull}` ready!")
+                    st.session_state.selected_model = model_to_pull.strip()
+                    st.rerun()
 
     # Advanced Settings Expander
     with st.expander("⚙️ Advanced Parameters"):
-        temperature = st.slider("Temperature (Creativity)", 0.0, 1.5, 0.7, 0.05)
-        top_p = st.slider("Top-P", 0.1, 1.0, 0.9, 0.05)
+        temp_val = st.slider("Temperature (Creativity)", 0.0, 1.5, st.session_state.temperature, 0.05, key="slider_temperature")
+        st.session_state.temperature = temp_val
+        top_p_val = st.slider("Top-P", 0.1, 1.0, st.session_state.top_p, 0.05, key="slider_top_p")
+        st.session_state.top_p = top_p_val
         host_input = st.text_input("Ollama Host", value=st.session_state.ollama_host)
         
         if st.button("🔄 Refresh / Test Ollama", use_container_width=True):
@@ -273,18 +293,15 @@ if not messages:
         unsafe_allow_html=True
     )
 
+    starter_cards = config_data.get("starter_cards", [])
     card_c1, card_c2 = st.columns(2)
-    card_prompts = [
-        ("💡 Explain quantum computing", "Explain qubits and superposition in simple terms for a beginner", card_c1, "card_1"),
-        ("🐍 Python Web Scraper", "Write a clean Python script using requests and BeautifulSoup to scrape news headlines", card_c2, "card_2"),
-        ("🚀 Optimize a SQL Query", "How do I optimize slow SQL queries with indexes and execution plans?", card_c1, "card_3"),
-        ("📝 Professional Email", "Draft a polite, professional follow-up email to a client after a proposal", card_c2, "card_4")
-    ]
-
-    for title, prompt_text, col, key in card_prompts:
-        with col:
+    for idx, card in enumerate(starter_cards):
+        target_col = card_c1 if idx % 2 == 0 else card_c2
+        title = card.get("title", "")
+        prompt_text = card.get("prompt", "")
+        with target_col:
             st.markdown('<div class="prompt-card">', unsafe_allow_html=True)
-            if st.button(f"{title}\n\n{prompt_text}", key=key, use_container_width=True):
+            if st.button(f"{title}\n\n{prompt_text}", key=f"card_{idx}", use_container_width=True):
                 st.session_state.pending_prompt = prompt_text
                 st.rerun()
             st.markdown('</div>', unsafe_allow_html=True)
@@ -319,8 +336,8 @@ if user_input:
             messages=cm.get_messages(current_sid),
             model=model_to_use,
             system_prompt=system_prompt,
-            temperature=temperature if "temperature" in locals() else 0.7,
-            top_p=top_p if "top_p" in locals() else 0.9
+            temperature=st.session_state.get("temperature", 0.7),
+            top_p=st.session_state.get("top_p", 0.9)
         )
         full_response = st.write_stream(stream_generator)
 

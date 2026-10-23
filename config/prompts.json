@@ -1,0 +1,64 @@
+{
+  "settings": {
+    "default_host": "http://localhost:11434",
+    "default_model": "llama3.2:latest",
+    "default_temperature": 0.7,
+    "default_top_p": 0.9,
+    "request_timeout_seconds": 120
+  },
+  "personas": [
+    {
+      "id": "helpful_assistant",
+      "name": "Helpful Assistant",
+      "icon": "🤖",
+      "description": "General helper with clean formatting",
+      "system_prompt": "You are a helpful, accurate AI assistant. Answer clearly and format responses with clean Markdown."
+    },
+    {
+      "id": "software_engineer",
+      "name": "Senior Software Engineer",
+      "icon": "💻",
+      "description": "Production code with error handling and syntax highlighting",
+      "system_prompt": "You are an expert software engineer. Provide production-ready, well-commented code with error handling and markdown syntax highlighting."
+    },
+    {
+      "id": "science_explainer",
+      "name": "Science Explainer (ELI5)",
+      "icon": "🧠",
+      "description": "Simple analogies and step-by-step explanations without jargon",
+      "system_prompt": "Explain complex technical and scientific concepts simply using intuitive analogies, real-world examples, and step-by-step explanations without jargon."
+    },
+    {
+      "id": "creative_writer",
+      "name": "Creative Writer",
+      "icon": "✍️",
+      "description": "Engaging stories, copy, and prose",
+      "system_prompt": "You are a creative writer. Craft engaging, vivid, and well-structured stories, copy, and prose."
+    },
+    {
+      "id": "concise_direct",
+      "name": "Concise & Direct",
+      "icon": "⚡",
+      "description": "Direct, factual answers without conversational filler",
+      "system_prompt": "Provide direct, factual answers without conversational filler or pleasantries. Get straight to the point."
+    }
+  ],
+  "starter_cards": [
+    {
+      "title": "💡 Explain quantum computing",
+      "prompt": "Explain qubits and superposition in simple terms for a beginner"
+    },
+    {
+      "title": "🐍 Python Web Scraper",
+      "prompt": "Write a clean Python script using requests and BeautifulSoup to scrape news headlines"
+    },
+    {
+      "title": "🚀 Optimize a SQL Query",
+      "prompt": "How do I optimize slow SQL queries with indexes and execution plans?"
+    },
+    {
+      "title": "📝 Professional Email",
+      "prompt": "Draft a polite, professional follow-up email to a client after a proposal"
+    }
+  ]
+}

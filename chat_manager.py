@@ -24,10 +24,18 @@ class ChatManager:
 
     def _load_all(self) -> Dict[str, Any]:
         ensure_data_dir()
+        if not os.path.exists(CONVERSATIONS_FILE):
+            return {}
         try:
             with open(CONVERSATIONS_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
+            # Protect user data by creating a backup before resetting
+            try:
+                import shutil
+                shutil.copyfile(CONVERSATIONS_FILE, CONVERSATIONS_FILE + ".bak")
+            except Exception:
+                pass
             return {}
 
     def _save_all(self, data: Dict[str, Any]):
